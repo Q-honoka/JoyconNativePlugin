@@ -28,38 +28,38 @@ int main()
     bool isEnd = false;
     while (isEnd == false)
     {
-        if (GetButtonState(id, ButtonType::BUTTON_SL))
+        if (GetButtonState(id, static_cast<int>(ButtonType::BUTTON_SL)))
         {
             std::cout << "ボタンが押された。ループ終了" << std::endl;
             isEnd = true;
         }
 
-        if (GetButtonState(id, ButtonType::BUTTON_SR))
+        if (GetButtonState(id, static_cast<int>(ButtonType::BUTTON_SR)))
         {
             // バッテリーの状態取得
             switch (GetBatteryState(id))
             {
-            case BatteryState::BATTERY_FULL:
+            case static_cast<int>(BatteryState::BATTERY_FULL):
                 std::cout << "フルバッテリー" << std::endl;
                 break;
 
-            case BatteryState::BATTERY_MEDIUM:
+            case static_cast<int>(BatteryState::BATTERY_MEDIUM):
                 std::cout << "並バッテリー" << std::endl;
                 break;
 
-            case BatteryState::BATTERY_LOW:
+            case static_cast<int>(BatteryState::BATTERY_LOW):
                 std::cout << "低バッテリー" << std::endl;
                 break;
 
-            case BatteryState::BATTERY_CRITICAL:
+            case static_cast<int>(BatteryState::BATTERY_CRITICAL):
                 std::cout << "バッテリー切れそう" << std::endl;
                 break;
 
-            case BatteryState::BATTERY_EMPTY:
+            case static_cast<int>(BatteryState::BATTERY_EMPTY):
                 std::cout << "空バッテリー" << std::endl;
                 break;
 
-            case BatteryState::BATTERY_ERROR:
+            case static_cast<int>(BatteryState::BATTERY_ERROR):
                 std::cout << "バッテリーエラー" << std::endl;
                 break;
             }

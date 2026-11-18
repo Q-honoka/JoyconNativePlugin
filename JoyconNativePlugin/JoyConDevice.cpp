@@ -104,10 +104,26 @@ JoyConProcessedFullData JoyConDevice::ProcessedJoyConFullData(const JoyConRawFul
 
 	temp.batteryState = ProcessBatteryData(data.battery);	// バッテリー
 	ProcessButtonData(data.buttonState, temp.buttonState);	// ボタンデータ
-	temp.leftStickHorizontalData = ProcessStickHorizontalData(data.leftStickHorizontal, LstickCalibrationData.centerX, LstickCalibrationData.minX, LstickCalibrationData.maxX);	// 左スティック水平
-	temp.leftStickVerticalData = ProcessStickHorizontalData(data.leftStickVertical, LstickCalibrationData.centerY, LstickCalibrationData.minY, LstickCalibrationData.maxY);	// 左スティック垂直
-	temp.rightStickHorizontalData = ProcessStickHorizontalData(data.rightStickHorizontal, RstickCalibrationData.centerX, RstickCalibrationData.minX, RstickCalibrationData.maxX);	// 右スティック水平
-	temp.rightStickVerticalData = ProcessStickHorizontalData(data.rightStickVertical, RstickCalibrationData.centerY, RstickCalibrationData.minY, RstickCalibrationData.maxY);	// 右スティック垂直
+	if (LstickCalibrationData.isValid)
+	{
+		temp.leftStickHorizontalData = ProcessStickHorizontalData(data.leftStickHorizontal, LstickCalibrationData.centerX, LstickCalibrationData.minX, LstickCalibrationData.maxX);	// 左スティック水平
+		temp.leftStickVerticalData = ProcessStickHorizontalData(data.leftStickVertical, LstickCalibrationData.centerY, LstickCalibrationData.minY, LstickCalibrationData.maxY);	// 左スティック垂直
+	}
+	else
+	{
+		temp.leftStickHorizontalData = 0;
+		temp.leftStickVerticalData = 0;
+	}
+	if (RstickCalibrationData.isValid)
+	{
+		temp.rightStickHorizontalData = ProcessStickHorizontalData(data.rightStickHorizontal, RstickCalibrationData.centerX, RstickCalibrationData.minX, RstickCalibrationData.maxX);	// 右スティック水平
+		temp.rightStickVerticalData = ProcessStickHorizontalData(data.rightStickVertical, RstickCalibrationData.centerY, RstickCalibrationData.minY, RstickCalibrationData.maxY);	// 右スティック垂直
+	}
+	else
+	{
+		temp.rightStickHorizontalData = 0;
+		temp.rightStickVerticalData = 0;
+	}
 
 	return temp;
 }

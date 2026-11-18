@@ -218,6 +218,16 @@ bool JoyConConnection::GetStickCalibrationData(DeviceID id, StickCalibrationData
 		decoded[4] = (buf[LSTICK_CALIBRATION_START_INDEX + 7] << 8) & 0xF00 | buf[LSTICK_CALIBRATION_START_INDEX + 6];
 		decoded[5] = (buf[LSTICK_CALIBRATION_START_INDEX + 8] << 4) | (buf[LSTICK_CALIBRATION_START_INDEX + 7] >> 4);
 
+		// 無効な校正値が含まれていないか確認する
+		for (int i = 0; i < 6; i++)
+		{
+			if (decoded[i] == 0xFFF)
+			{
+				decoded[i] = 0;
+				LcalibrationData.isValid = false;
+			}
+		}
+
 		LcalibrationData.centerX = decoded[2];
 		LcalibrationData.centerY = decoded[3];
 		LcalibrationData.maxX = LcalibrationData.centerX + decoded[0];
@@ -232,6 +242,16 @@ bool JoyConConnection::GetStickCalibrationData(DeviceID id, StickCalibrationData
 		decoded[3] = (buf[RSTICK_CALIBRATION_START_INDEX + 5] << 4) | (buf[RSTICK_CALIBRATION_START_INDEX + 4] >> 4);
 		decoded[4] = (buf[RSTICK_CALIBRATION_START_INDEX + 7] << 8) & 0xF00 | buf[RSTICK_CALIBRATION_START_INDEX + 6];
 		decoded[5] = (buf[RSTICK_CALIBRATION_START_INDEX + 8] << 4) | (buf[RSTICK_CALIBRATION_START_INDEX + 7] >> 4);
+
+		// 無効な校正値が含まれていないか確認する
+		for (int i = 0; i < 6; i++)
+		{
+			if (decoded[i] == 0xFFF)
+			{
+				decoded[i] = 0;
+				RcalibrationData.isValid = false;
+			}
+		}
 
 		RcalibrationData.centerX = decoded[0];
 		RcalibrationData.centerY = decoded[1];

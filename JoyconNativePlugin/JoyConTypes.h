@@ -128,6 +128,8 @@ struct JoyConProcessedFullData
 // アナログスティックの校正値
 struct StickCalibrationData
 {
+	bool isValid;	// 有効な校正値かどうか
+
 	uint16_t centerX;	// 中心のX値
 	uint16_t centerY;	// 中心のY値
 
