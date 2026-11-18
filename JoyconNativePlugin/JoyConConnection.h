@@ -34,7 +34,7 @@ public:
 	bool SetFullReportMode(DeviceID id);	// フルレポートモードのサブコマンドを送信する
 	bool GetRawInputData(DeviceID id, JoyConRawFullInputData& inputData);		// コントローラーの最新データを取得する（フルモード）
 	bool GetStickCalibrationData(DeviceID id, StickCalibrationData& LcalibrationData, StickCalibrationData& RcalibrationData);	// スティックの校正値を取得する
-	bool GetRaw6AxisCalibrationData(DeviceID id, Raw6AxisCalibrationData& calibrationData);	// 6軸モーションの校正値を取得する
+	bool Get6AxisCalibrationData(DeviceID id, SixAxisCalibrationData& calibrationData);	// 6軸モーションの校正値を取得する
 	bool SuccessInit() const;		// HIDAPIの初期化に成功したか
 	bool EnableVibration(DeviceID id);			// 振動を有効にする
 	bool SendRumble(DeviceID id, RumbleParameter param, ControllerType type);	// 振動データを送信する

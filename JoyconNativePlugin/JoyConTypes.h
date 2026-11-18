@@ -141,12 +141,12 @@ struct StickCalibrationData
 };
 
 // 6軸モーションの校正値
-struct Raw6AxisCalibrationData
+struct SixAxisCalibrationData
 {
-	std::array<int16_t, 3> accelOffset;			// 加速度のオフセット(X,Y,Zの順)
-	std::array<int16_t, 3> accelSensitivity;	// 加速度の感度係数
-	std::array<int16_t, 3> gyroOffset;			// ジャイロのオフセット(X,Y,Zの順)
-	std::array<int16_t, 3> gyroSensitivity;		// ジャイロの感度係数
+	int16_t accelPosition[3];		// 加速度の原点の位置
+	int16_t accelSensitivity[3];	// 加速度の感度係数
+	int16_t gyroPosition[3];		// ジャイロの原点の位置
+	int16_t gyroSensitivity[3];	// ジャイロの感度係数
 };
 
 // 振動に必要な数値情報

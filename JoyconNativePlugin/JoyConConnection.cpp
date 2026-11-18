@@ -17,6 +17,19 @@ constexpr int LEFT_RUMBLE_START_IDX = 2;	// 左Joy-Conの振動データの先�
 constexpr int RIGHT_RUMBLE_START_IDX = 6;	// 右Joy-Conの振動データの先頭インデックス
 
 /// <summary>
+/// uint16_tをint16_tに変換する
+/// </summary>
+/// <param name="value">変換するuint16_tの値</param>
+/// <returns>変換されたint16_tの値</returns>
+int16_t uint16_to_int16(uint16_t value)
+{
+	int16_t result;
+	char* valuePtr = (char*)&value, * resultPtr = (char*)&result;
+	memcpy(resultPtr, valuePtr, sizeof(value));
+	return result;
+}
+
+/// <summary>
 /// コンストラクタ
 /// </summary>
 JoyConConnection::JoyConConnection() :
@@ -194,8 +207,15 @@ bool JoyConConnection::GetStickCalibrationData(DeviceID id, StickCalibrationData
 		std::lock_guard<std::mutex> lock(devices[id].mtx);
 		result = hid_write(devices[id].handle, buf, DEFAULT_BUF_SIZE);
 	}
+
 	if (result < 0)
 		return false;
+
+	// パケット番号を更新する
+	{
+		std::lock_guard<std::mutex> lock(devices[id].mtx);
+		devices[id].packetNumber = (devices[id].packetNumber + 1) & 0x0F;
+	}
 
 	// 読み取ったデータが0より大きいなら処理を続ける
 	{
@@ -259,13 +279,7 @@ bool JoyConConnection::GetStickCalibrationData(DeviceID id, StickCalibrationData
 		RcalibrationData.maxY = RcalibrationData.centerY + decoded[5];
 		RcalibrationData.minX = RcalibrationData.centerX - decoded[2];
 		RcalibrationData.minY = RcalibrationData.centerY - decoded[3];
-
-		// パケット番号を更新する
-		{
-			std::lock_guard<std::mutex> lock(devices[id].mtx);
-			devices[id].packetNumber = (devices[id].packetNumber + 1) & 0x0F;
-			return true;
-		}
+		return true;
 	}
 
 	return false;
@@ -277,7 +291,7 @@ bool JoyConConnection::GetStickCalibrationData(DeviceID id, StickCalibrationData
 /// <param name="id">取得したいデバイスのID</param>
 /// <param name="calibrationData">校正値の格納先の参照</param>
 /// <returns>取得できたか</returns>
-bool JoyConConnection::GetRaw6AxisCalibrationData(DeviceID id, Raw6AxisCalibrationData& calibrationData)
+bool JoyConConnection::Get6AxisCalibrationData(DeviceID id, SixAxisCalibrationData& calibrationData)
 {
 	// 送信するデータ
 	uint8_t buf[DEFAULT_BUF_SIZE] = { 0 };
@@ -299,28 +313,75 @@ bool JoyConConnection::GetRaw6AxisCalibrationData(DeviceID id, Raw6AxisCalibrati
 		std::lock_guard<std::mutex> lock(devices[id].mtx);
 		result = hid_write(devices[id].handle, buf, DEFAULT_BUF_SIZE);
 	}
+
 	if (result < 0)
 		return false;
 
-	// 読み取ったデータが0より大きいなら処理を続ける
+	// パケット番号を更新する
 	{
 		std::lock_guard<std::mutex> lock(devices[id].mtx);
-		result = hid_read(devices[id].handle, buf, DEFAULT_BUF_SIZE);
+		devices[id].packetNumber = (devices[id].packetNumber + 1) & 0x0F;
 	}
-	if (result > 0)
-	{
-		// 応答がなければ取得失敗
-		if (buf[0] != 0x21) return false;
 
-		// パケット番号を更新する
+	bool isFound = false;
+	int count = 0;
+	while (count < 10)
+	{
+		// 読み取ったデータが0より大きいなら処理を続ける
 		{
 			std::lock_guard<std::mutex> lock(devices[id].mtx);
-			devices[id].packetNumber = (devices[id].packetNumber + 1) & 0x0F;
-			return true;
+			result = hid_read(devices[id].handle, buf, DEFAULT_BUF_SIZE);
 		}
+
+		if (result > 0)
+		{
+			// 応答がなければ取得失敗
+			uint32_t address = (
+				static_cast<uint32_t>(buf[15]) |
+				(static_cast<uint32_t>(buf[16]) << 8) |
+				(static_cast<uint32_t>(buf[17]) << 16) |
+				(static_cast<uint32_t>(buf[18]) << 24));
+			// 目的のアドレスのデータを受信したらループを抜ける
+			if (address == 0x6020)
+			{
+				isFound = true;
+				break;
+			}
+		}
+
+		count++;
 	}
 
-	return false;
+	if (buf[0] != 0x21 || isFound == false) return false;
+
+	printf("6軸モーションの校正値を取得\n");
+	for (int i = 0; i < 64; i++)
+	{
+		printf("%02X ", buf[i]);
+	}
+	printf("\n");
+
+	SixAxisCalibrationData data;
+	data.accelPosition[0] = uint16_to_int16(buf[20] | (buf[21] << 8));
+	data.accelPosition[1] = uint16_to_int16(buf[21] | (buf[22] << 8));
+	data.accelPosition[2] = uint16_to_int16(buf[22] | (buf[23] << 8));
+	data.accelSensitivity[0] = uint16_to_int16(buf[24] | (buf[25] << 8));
+	data.accelSensitivity[1] = uint16_to_int16(buf[25] | (buf[26] << 8));
+	data.accelSensitivity[2] = uint16_to_int16(buf[26] | (buf[27] << 8));
+	data.gyroPosition[0] = uint16_to_int16(buf[28] | (buf[29] << 8));
+	data.gyroPosition[1] = uint16_to_int16(buf[29] | (buf[30] << 8));
+	data.gyroPosition[2] = uint16_to_int16(buf[30] | (buf[31] << 8));
+	data.gyroSensitivity[0] = uint16_to_int16(buf[32] | (buf[33] << 8));
+	data.gyroSensitivity[1] = uint16_to_int16(buf[33] | (buf[34] << 8));
+	data.gyroSensitivity[2] = uint16_to_int16(buf[34] | (buf[35] << 8));
+	printf("accelPosition: %d, %d, %d\n", data.accelPosition[0], data.accelPosition[1], data.accelPosition[2]);
+	printf("accelSensitivity: %d, %d, %d\n", data.accelSensitivity[0], data.accelSensitivity[1], data.accelSensitivity[2]);
+	printf("gyroPosition: %d, %d, %d\n", data.gyroPosition[0], data.gyroPosition[1], data.gyroPosition[2]);
+	printf("gyroSensitivity: %d, %d, %d\n", data.gyroSensitivity[0], data.gyroSensitivity[1], data.gyroSensitivity[2]);
+
+	calibrationData = data;
+
+	return true;
 }
 
 /// <summary>

@@ -103,14 +103,25 @@ void JoyConManager::Update()
 			if (!isRunning) break;
 
 			// 校正値を取得していなければ、取得する
-			if (j->IsGetCalibrationData() == false)
+			if (j->IsGetStickCalibrationData() == false)
 			{
 				StickCalibrationData Ldata, Rdata;
-				if (joyconConnection.GetStickCalibrationData(j->GetID(), Ldata, Rdata))
+				if (joyconConnection.GetStickCalibrationData(j->GetID(), Ldata, Rdata) == false)
 				{
-					j->SetCalibrationData(Ldata, Rdata);
-					printf("校正値を取得完了\n");
+					printf("スティックの校正値の取得に失敗しました\n");
+					continue;
 				}
+				j->SetStickCalibrationData(Ldata, Rdata);
+			}
+			if(j->IsGetSixAxisCalibrationData() == false)
+			{
+				SixAxisCalibrationData sixAxisData;
+				if (joyconConnection.Get6AxisCalibrationData(j->GetID(), sixAxisData) == false)
+				{
+					printf("6軸モーションの校正値の取得に失敗しました\n");
+					continue;
+				}
+				j->SetSixAxisCalibrationData(sixAxisData);
 			}
 
 			JoyConRawFullInputData data;

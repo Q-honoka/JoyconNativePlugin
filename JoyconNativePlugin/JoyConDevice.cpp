@@ -10,10 +10,12 @@
 JoyConDevice::JoyConDevice(DeviceID id, ControllerType t) :
 	ID(id),
 	type(t),
-	getCalibrationData(false),
+	getStickCalibrationData(false),
+	getSixAxisCalibrationData(false),
 	processedData(),
 	LstickCalibrationData(),
-	RstickCalibrationData()
+	RstickCalibrationData(),
+	sixAxisCalibrationData()
 { }
 
 /// <summary>
@@ -27,14 +29,25 @@ void JoyConDevice::UpdateData(const JoyConRawFullInputData data)
 }
 
 /// <summary>
-/// 校正値を設定する
+/// スティックの校正値を設定する
 /// </summary>
 /// <param name="data">スティックデータの校正値</param>
-void JoyConDevice::SetCalibrationData(StickCalibrationData Ldata, StickCalibrationData Rdata)
+void JoyConDevice::SetStickCalibrationData(StickCalibrationData Ldata, StickCalibrationData Rdata)
 {
 	LstickCalibrationData = Ldata;
 	RstickCalibrationData = Rdata;
-	getCalibrationData = true;
+
+	getStickCalibrationData = true;
+}
+
+/// <summary>
+/// 6軸モーションの校正値を設定する
+/// </summary>
+/// <param name="data">6軸モーションデータの校正値</param>
+void JoyConDevice::SetSixAxisCalibrationData(SixAxisCalibrationData data)
+{
+	sixAxisCalibrationData = data;
+	getSixAxisCalibrationData = true;
 }
 
 /// <summary>
@@ -85,12 +98,21 @@ void JoyConDevice::GetStickData(float* horizontal, float* vertical) const
 }
 
 /// <summary>
-/// 校正値を取得したかどうかを返す
+/// スティックの校正値を取得したかどうかを返す
 /// </summary>
 /// <returns>取得していたら true を返す</returns>
-bool JoyConDevice::IsGetCalibrationData() const
+bool JoyConDevice::IsGetStickCalibrationData() const
 {
-	return getCalibrationData;
+	return getStickCalibrationData;
+}
+
+/// <summary>
+/// 6軸モーションの校正値を取得したかどうかを返す
+/// </summary>
+/// <returns>取得していたら true を返す</returns>
+bool JoyConDevice::IsGetSixAxisCalibrationData() const
+{
+	return getSixAxisCalibrationData;
 }
 
 /// <summary>
