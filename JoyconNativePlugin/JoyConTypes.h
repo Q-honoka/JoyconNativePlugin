@@ -143,9 +143,9 @@ struct StickCalibrationData
 // 6軸モーションの校正値
 struct SixAxisCalibrationData
 {
-	int16_t accelOrigin[3];		// 加速度の原点の位置
+	int16_t accelOrigin[3];		// 加速度の基準スケール値
 	int16_t accelSensitivityCoeff[3];	// 加速度の感度係数
-	int16_t gyroOrigin[3];		// ジャイロの原点の位置
+	int16_t gyroOrigin[3];		// ジャイロの基準スケール値
 	int16_t gyroSensitivityCoeff[3];	// ジャイロの感度係数
 };
 

@@ -354,13 +354,6 @@ bool JoyConConnection::Get6AxisCalibrationData(DeviceID id, SixAxisCalibrationDa
 
 	if (buf[0] != 0x21 || isFound == false) return false;
 
-	printf("6軸モーションの校正値を取得\n");
-	for (int i = 0; i < 64; i++)
-	{
-		printf("%02X ", buf[i]);
-	}
-	printf("\n");
-
 	int16_t calib[12];
 	int idx = 20;
 
@@ -385,11 +378,6 @@ bool JoyConConnection::Get6AxisCalibrationData(DeviceID id, SixAxisCalibrationDa
 	data.gyroSensitivityCoeff[0] = calib[9];
 	data.gyroSensitivityCoeff[1] = calib[10];
 	data.gyroSensitivityCoeff[2] = calib[11];
-
-	printf("accelOrigin: %d, %d, %d\n", data.accelOrigin[0], data.accelOrigin[1], data.accelOrigin[2]);
-	printf("accelSensitivityCoeff: %d, %d, %d\n", data.accelSensitivityCoeff[0], data.accelSensitivityCoeff[1], data.accelSensitivityCoeff[2]);
-	printf("gyroOrigin: %d, %d, %d\n", data.gyroOrigin[0], data.gyroOrigin[1], data.gyroOrigin[2]);
-	printf("gyroSensitivityCoeff: %d, %d, %d\n", data.gyroSensitivityCoeff[0], data.gyroSensitivityCoeff[1], data.gyroSensitivityCoeff[2]);
 
 	calibrationData = data;
 
@@ -465,21 +453,10 @@ bool JoyConConnection::Get6AxisHorizontalOffset(DeviceID id, SixAxisAccHorizonta
 
 	if (buf[0] != 0x21 || isFound == false) return false;
 
-	printf("6軸モーションのオフセットを取得\n");
-	for (int i = 0; i < 64; i++)
-	{
-		printf("%02X ", buf[i]);
-	}
-	printf("\n");
-
 	SixAxisAccHorizontalOffset data = { 0 };
 	data.x = uint16_to_int16(buf[20] | (buf[21] << 8));
 	data.y = uint16_to_int16(buf[22] | (buf[23] << 8));
 	data.z = uint16_to_int16(buf[24] | (buf[25] << 8));
-
-	printf("Offset X = %d\n", data.x);
-	printf("Offset Y = %d\n", data.y);
-	printf("Offset Z = %d\n", data.z);
 
 	offsetData = data;
 

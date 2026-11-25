@@ -76,3 +76,17 @@ inline float ProcessStickHorizontalData(const uint16_t data, uint16_t center, ui
 		return static_cast<float>(data - center) / static_cast<float>(center - min);
 	}
 }
+
+/// <summary>
+/// 加速度データを加工する
+/// </summary>
+/// <param name="data">加速度</param>
+/// <param name="calOrigin">スケール値</param>
+/// <param name="calCoeff">感度補正係数</param>
+/// <param name="caloffset">オフセット</param>
+/// <returns></returns>
+inline float ProcessAccelData(const int16_t data, const int16_t calOrigin, const int16_t calCoeff, const int16_t calOffset)
+{
+	float accCoeff = static_cast<float>(1.0 / static_cast<float>(calCoeff - calOrigin) * 4.0);
+	return  static_cast<float>(data - calOffset) * accCoeff;
+}
