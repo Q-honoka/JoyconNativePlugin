@@ -143,10 +143,18 @@ struct StickCalibrationData
 // 6軸モーションの校正値
 struct SixAxisCalibrationData
 {
-	int16_t accelPosition[3];		// 加速度の原点の位置
-	int16_t accelSensitivity[3];	// 加速度の感度係数
-	int16_t gyroPosition[3];		// ジャイロの原点の位置
-	int16_t gyroSensitivity[3];	// ジャイロの感度係数
+	int16_t accelOrigin[3];		// 加速度の原点の位置
+	int16_t accelSensitivityCoeff[3];	// 加速度の感度係数
+	int16_t gyroOrigin[3];		// ジャイロの原点の位置
+	int16_t gyroSensitivityCoeff[3];	// ジャイロの感度係数
+};
+
+// 6軸モーションの加速度のオフセット
+struct SixAxisAccHorizontalOffset
+{
+	int16_t x;	// Xのオフセット
+	int16_t y;	// Yのオフセット
+	int16_t z;	// Zのオフセット
 };
 
 // 振動に必要な数値情報

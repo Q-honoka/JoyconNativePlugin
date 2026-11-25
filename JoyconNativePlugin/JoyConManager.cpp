@@ -112,6 +112,7 @@ void JoyConManager::Update()
 					continue;
 				}
 				j->SetStickCalibrationData(Ldata, Rdata);
+				printf("スティック校正値取得に成功しました\n");
 			}
 			if(j->IsGetSixAxisCalibrationData() == false)
 			{
@@ -122,6 +123,19 @@ void JoyConManager::Update()
 					continue;
 				}
 				j->SetSixAxisCalibrationData(sixAxisData);
+				printf("6軸モーション校正値取得に成功しました\n");
+			}
+
+			if (j->IsGetSixAxisAccHorizontalOffset() == false)
+			{
+				SixAxisAccHorizontalOffset offsetData;
+				if (joyconConnection.Get6AxisHorizontalOffset(j->GetID(), offsetData) == false)
+				{
+					printf("6軸モーションのオフセット取得に失敗しました\n");
+					continue;
+				}
+				j->SetSixAxisAccOffsetData(offsetData);
+				printf("6軸モーションのオフセット取得に成功しました\n");
 			}
 
 			JoyConRawFullInputData data;

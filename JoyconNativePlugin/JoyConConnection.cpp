@@ -362,24 +362,114 @@ bool JoyConConnection::Get6AxisCalibrationData(DeviceID id, SixAxisCalibrationDa
 	printf("\n");
 
 	SixAxisCalibrationData data;
-	data.accelPosition[0] = uint16_to_int16(buf[20] | (buf[21] << 8));
-	data.accelPosition[1] = uint16_to_int16(buf[21] | (buf[22] << 8));
-	data.accelPosition[2] = uint16_to_int16(buf[22] | (buf[23] << 8));
-	data.accelSensitivity[0] = uint16_to_int16(buf[24] | (buf[25] << 8));
-	data.accelSensitivity[1] = uint16_to_int16(buf[25] | (buf[26] << 8));
-	data.accelSensitivity[2] = uint16_to_int16(buf[26] | (buf[27] << 8));
-	data.gyroPosition[0] = uint16_to_int16(buf[28] | (buf[29] << 8));
-	data.gyroPosition[1] = uint16_to_int16(buf[29] | (buf[30] << 8));
-	data.gyroPosition[2] = uint16_to_int16(buf[30] | (buf[31] << 8));
-	data.gyroSensitivity[0] = uint16_to_int16(buf[32] | (buf[33] << 8));
-	data.gyroSensitivity[1] = uint16_to_int16(buf[33] | (buf[34] << 8));
-	data.gyroSensitivity[2] = uint16_to_int16(buf[34] | (buf[35] << 8));
-	printf("accelPosition: %d, %d, %d\n", data.accelPosition[0], data.accelPosition[1], data.accelPosition[2]);
-	printf("accelSensitivity: %d, %d, %d\n", data.accelSensitivity[0], data.accelSensitivity[1], data.accelSensitivity[2]);
-	printf("gyroPosition: %d, %d, %d\n", data.gyroPosition[0], data.gyroPosition[1], data.gyroPosition[2]);
-	printf("gyroSensitivity: %d, %d, %d\n", data.gyroSensitivity[0], data.gyroSensitivity[1], data.gyroSensitivity[2]);
+	data.accelOrigin[0] = uint16_to_int16(buf[20] | (buf[21] << 8));
+	data.accelOrigin[1] = uint16_to_int16(buf[21] | (buf[22] << 8));
+	data.accelOrigin[2] = uint16_to_int16(buf[22] | (buf[23] << 8));
+	data.accelSensitivityCoeff[0] = uint16_to_int16(buf[24] | (buf[25] << 8));
+	data.accelSensitivityCoeff[1] = uint16_to_int16(buf[25] | (buf[26] << 8));
+	data.accelSensitivityCoeff[2] = uint16_to_int16(buf[26] | (buf[27] << 8));
+	data.gyroOrigin[0] = uint16_to_int16(buf[28] | (buf[29] << 8));
+	data.gyroOrigin[1] = uint16_to_int16(buf[29] | (buf[30] << 8));
+	data.gyroOrigin[2] = uint16_to_int16(buf[30] | (buf[31] << 8));
+	data.gyroSensitivityCoeff[0] = uint16_to_int16(buf[32] | (buf[33] << 8));
+	data.gyroSensitivityCoeff[1] = uint16_to_int16(buf[33] | (buf[34] << 8));
+	data.gyroSensitivityCoeff[2] = uint16_to_int16(buf[34] | (buf[35] << 8));
+	printf("accelOrigin: %d, %d, %d\n", data.accelOrigin[0], data.accelOrigin[1], data.accelOrigin[2]);
+	printf("accelSensitivityCoeff: %d, %d, %d\n", data.accelSensitivityCoeff[0], data.accelSensitivityCoeff[1], data.accelSensitivityCoeff[2]);
+	printf("gyroOrigin: %d, %d, %d\n", data.gyroOrigin[0], data.gyroOrigin[1], data.gyroOrigin[2]);
+	printf("gyroSensitivityCoeff: %d, %d, %d\n", data.gyroSensitivityCoeff[0], data.gyroSensitivityCoeff[1], data.gyroSensitivityCoeff[2]);
 
 	calibrationData = data;
+
+	return true;
+}
+
+/// <summary>
+/// 6軸モーションのオフセットを取得する
+/// </summary>
+/// <param name="id">取得したいデバイスのID</param>
+/// <param name="offsetData">オフセットの格納先の参照</param>
+/// <returns>取得できたか</returns>
+bool JoyConConnection::Get6AxisHorizontalOffset(DeviceID id, SixAxisAccHorizontalOffset& offsetData)
+{
+	// 送信するデータ
+	uint8_t buf[DEFAULT_BUF_SIZE] = { 0 };
+
+	buf[0] = 0x01;
+	buf[1] = devices[id].packetNumber;
+	buf[10] = 0x10;		// SPI読み取り
+	// 読み取り開始位置アドレス x6080
+	buf[11] = 0x80;
+	buf[12] = 0x60;
+	buf[13] = 0x00;
+	buf[14] = 0x00;
+	// 読み取るサイズ
+	buf[15] = 6;
+
+	// 送信結果が0未満なら、取得失敗
+	int result = 0;
+	{
+		std::lock_guard<std::mutex> lock(devices[id].mtx);
+		result = hid_write(devices[id].handle, buf, DEFAULT_BUF_SIZE);
+	}
+
+	if (result < 0)
+		return false;
+
+	// パケット番号を更新する
+	{
+		std::lock_guard<std::mutex> lock(devices[id].mtx);
+		devices[id].packetNumber = (devices[id].packetNumber + 1) & 0x0F;
+	}
+
+	bool isFound = false;
+	int count = 0;
+	while (count < 10)
+	{
+		// 読み取ったデータが0より大きいなら処理を続ける
+		{
+			std::lock_guard<std::mutex> lock(devices[id].mtx);
+			result = hid_read(devices[id].handle, buf, DEFAULT_BUF_SIZE);
+		}
+
+		if (result > 0)
+		{
+			// 応答がなければ取得失敗
+			uint32_t address = (
+				static_cast<uint32_t>(buf[15]) |
+				(static_cast<uint32_t>(buf[16]) << 8) |
+				(static_cast<uint32_t>(buf[17]) << 16) |
+				(static_cast<uint32_t>(buf[18]) << 24));
+			// 目的のアドレスのデータを受信したらループを抜ける
+			if (address == 0x6080)
+			{
+				isFound = true;
+				break;
+			}
+		}
+
+		count++;
+	}
+
+	if (buf[0] != 0x21 || isFound == false) return false;
+
+	printf("6軸モーションのオフセットを取得\n");
+	for (int i = 0; i < 64; i++)
+	{
+		printf("%02X ", buf[i]);
+	}
+	printf("\n");
+
+	SixAxisAccHorizontalOffset data = { 0 };
+	data.x = uint16_to_int16(buf[20] | (buf[21] << 8));
+	data.y = uint16_to_int16(buf[22] | (buf[23] << 8));
+	data.z = uint16_to_int16(buf[24] | (buf[25] << 8));
+
+	printf("Offset X = %d\n", data.x);
+	printf("Offset Y = %d\n", data.y);
+	printf("Offset Z = %d\n", data.z);
+
+	offsetData = data;
 
 	return true;
 }

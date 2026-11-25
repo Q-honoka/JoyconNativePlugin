@@ -12,10 +12,12 @@ JoyConDevice::JoyConDevice(DeviceID id, ControllerType t) :
 	type(t),
 	getStickCalibrationData(false),
 	getSixAxisCalibrationData(false),
+	getSixAxisAccHorizontalOffset(false),
 	processedData(),
 	LstickCalibrationData(),
 	RstickCalibrationData(),
-	sixAxisCalibrationData()
+	sixAxisCalibrationData(),
+	sixAxisAccHorizontalOffset()
 { }
 
 /// <summary>
@@ -48,6 +50,16 @@ void JoyConDevice::SetSixAxisCalibrationData(SixAxisCalibrationData data)
 {
 	sixAxisCalibrationData = data;
 	getSixAxisCalibrationData = true;
+}
+
+/// <summary>
+/// 6軸モーションのオフセットを設定する
+/// </summary>
+/// <param name="data">6軸モーションのオフセットデータ</param>
+void JoyConDevice::SetSixAxisAccOffsetData(SixAxisAccHorizontalOffset data)
+{
+	sixAxisAccHorizontalOffset = data;
+	getSixAxisAccHorizontalOffset = true;
 }
 
 /// <summary>
@@ -113,6 +125,15 @@ bool JoyConDevice::IsGetStickCalibrationData() const
 bool JoyConDevice::IsGetSixAxisCalibrationData() const
 {
 	return getSixAxisCalibrationData;
+}
+
+/// <summary>
+/// 6軸モーションのオフセットを取得したかどうかを返す
+/// </summary>
+/// <returns>取得していたら true を返す</returns>
+bool JoyConDevice::IsGetSixAxisAccHorizontalOffset() const
+{
+	return getSixAxisAccHorizontalOffset;
 }
 
 /// <summary>
