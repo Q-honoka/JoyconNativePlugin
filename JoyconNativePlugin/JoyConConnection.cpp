@@ -361,19 +361,31 @@ bool JoyConConnection::Get6AxisCalibrationData(DeviceID id, SixAxisCalibrationDa
 	}
 	printf("\n");
 
-	SixAxisCalibrationData data;
-	data.accelOrigin[0] = uint16_to_int16(buf[20] | (buf[21] << 8));
-	data.accelOrigin[1] = uint16_to_int16(buf[21] | (buf[22] << 8));
-	data.accelOrigin[2] = uint16_to_int16(buf[22] | (buf[23] << 8));
-	data.accelSensitivityCoeff[0] = uint16_to_int16(buf[24] | (buf[25] << 8));
-	data.accelSensitivityCoeff[1] = uint16_to_int16(buf[25] | (buf[26] << 8));
-	data.accelSensitivityCoeff[2] = uint16_to_int16(buf[26] | (buf[27] << 8));
-	data.gyroOrigin[0] = uint16_to_int16(buf[28] | (buf[29] << 8));
-	data.gyroOrigin[1] = uint16_to_int16(buf[29] | (buf[30] << 8));
-	data.gyroOrigin[2] = uint16_to_int16(buf[30] | (buf[31] << 8));
-	data.gyroSensitivityCoeff[0] = uint16_to_int16(buf[32] | (buf[33] << 8));
-	data.gyroSensitivityCoeff[1] = uint16_to_int16(buf[33] | (buf[34] << 8));
-	data.gyroSensitivityCoeff[2] = uint16_to_int16(buf[34] | (buf[35] << 8));
+	int16_t calib[12];
+	int idx = 20;
+
+	for (int i = 0; i < 12; i++)
+	{
+		calib[i] = uint16_to_int16(buf[idx + i * 2] | (buf[idx + i * 2 + 1] << 8));
+	}
+
+	SixAxisCalibrationData data = { 0 };
+	data.accelOrigin[0] = calib[0];
+	data.accelOrigin[1] = calib[1];
+	data.accelOrigin[2] = calib[2];
+
+	data.accelSensitivityCoeff[0] = calib[3];
+	data.accelSensitivityCoeff[1] = calib[4];
+	data.accelSensitivityCoeff[2] = calib[5];
+
+	data.gyroOrigin[0] = calib[6];
+	data.gyroOrigin[1] = calib[7];
+	data.gyroOrigin[2] = calib[8];
+
+	data.gyroSensitivityCoeff[0] = calib[9];
+	data.gyroSensitivityCoeff[1] = calib[10];
+	data.gyroSensitivityCoeff[2] = calib[11];
+
 	printf("accelOrigin: %d, %d, %d\n", data.accelOrigin[0], data.accelOrigin[1], data.accelOrigin[2]);
 	printf("accelSensitivityCoeff: %d, %d, %d\n", data.accelSensitivityCoeff[0], data.accelSensitivityCoeff[1], data.accelSensitivityCoeff[2]);
 	printf("gyroOrigin: %d, %d, %d\n", data.gyroOrigin[0], data.gyroOrigin[1], data.gyroOrigin[2]);
