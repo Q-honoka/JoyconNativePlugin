@@ -108,19 +108,38 @@ void JoyConConnection::DisconnectionController(DeviceID id)
 	hid_close(devices[id].handle);
 }
 
-bool JoyConConnection::SendSubCommand(DeviceID id)
+/// <summary>
+/// サブコマンドの送信関数
+/// </summary>
+/// <param name="id">デバイスID</param>
+/// <param name="command">サブコマンド</param>
+/// <param name="data">サブコマンドのデータ</param>
+/// <param name="dataSize">サブコマンドのデータサイズ</param>
+/// <param name="rumbleData">振動データ</param>
+/// <returns>送信に成功した場合 true を返す</returns>
+bool JoyConConnection::SendSubCommand(DeviceID id, uint8_t command, const uint8_t* data, uint8_t dataSize, const uint8_t rumbleData[8])
 {
+	// 送信するデータ
+	uint8_t buf[DEFAULT_BUF_SIZE] = { 0 };
 
-}
+	std::lock_guard<std::mutex> lock(devices[id].mtx);
+	buf[0] = 0x01;
+	buf[1] = devices[id].packetNumber;
+	// 振動データ
+	memcpy(buf + 2, rumbleData, sizeof(uint8_t) * 8);
 
-bool JoyConConnection::WaitSubcommandReply(DeviceID id)
-{
+	buf[10] = command;	// サブコマンド
+	memcpy(buf + 11, data, dataSize);		// サブコマンドのデータ
 
-}
+	// サブコマンドを送信できたかどうかを返す
+	if (hid_write(devices[id].handle, buf, DEFAULT_BUF_SIZE) >= 0)
+	{
+		// パケット番号を更新する
+		devices[id].packetNumber = (devices[id].packetNumber + 1) & 0x0F;
+		return true;
+	}
 
-bool JoyConConnection::ReceivedReport(DeviceID id)
-{
-
+	return false;
 }
 
 /// <summary>

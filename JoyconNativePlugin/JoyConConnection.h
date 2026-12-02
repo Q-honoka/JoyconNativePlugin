@@ -40,10 +40,9 @@ public:
 	void DisconnectionController(DeviceID id);		// コントローラーの切断処理
 	
 	// 処理をまとめるための共通関数
-	bool SendSubCommand(DeviceID id);	// サブコマンドの送信関数
+	bool SendSubCommand(DeviceID id, uint8_t command, const uint8_t* data, uint8_t dataSize, const uint8_t rumbleData[8]);	// サブコマンドの送信関数
 	bool WaitSubcommandReply(DeviceID id);	// サブコマンド応答待機
 	bool ReceivedReport(DeviceID id);	// データ読み取り関数
-	bool ReadSPIFlash(DeviceID id, uint32_t address, uint8_t size, uint8_t* out);	// SPIフラッシュ解析
 
 	// 共通化前
 	bool SetFullReportMode(DeviceID id);	// フルレポートモードのサブコマンドを送信する
@@ -57,6 +56,7 @@ public:
 	bool SendRumble(DeviceID id, RumbleParameter param, ControllerType type);	// 振動データを送信する
 
 private:
+	bool ReadSPIFlash(DeviceID id, uint32_t address, uint8_t size, uint8_t* out);	// SPIフラッシュ解析
 	struct ControllerInfo
 	{
 		hid_device* handle;		// デバイスハンドル
