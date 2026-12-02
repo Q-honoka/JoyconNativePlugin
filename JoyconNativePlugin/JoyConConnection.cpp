@@ -178,6 +178,33 @@ bool JoyConConnection::ReadSPIFlash(DeviceID id, uint32_t address, uint8_t size,
 }
 
 /// <summary>
+/// スティックの校正値を解析する
+/// </summary>
+/// <param name="data">解析前データ</param>
+/// <param name="decoded">解析後データ</param>
+/// <returns>解析に成功した場合 true を返す</returns>
+bool ParseStickCalibrationData(const uint8_t* data, uint16_t decoded[6])
+{
+	decoded[0] = (data[1] << 8) & 0xF00 | data[0];
+	decoded[1] = (data[2] << 4) | (data[1] >> 4);
+	decoded[2] = (data[4] << 8) & 0xF00 | data[3];
+	decoded[3] = (data[5] << 4) | (data[4] >> 4);
+	decoded[4] = (data[7] << 8) & 0xF00 | data[6];
+	decoded[5] = (data[8] << 4) | (data[7] >> 4);
+
+	// 無効な校正値が含まれていないか確認する
+	for (int i = 0; i < 6; i++)
+	{
+		if (decoded[i] == 0xFFF)
+		{
+			return false;
+		}
+	}
+
+	return true;
+}
+
+/// <summary>
 /// フルレポートモードのサブコマンドを送信する
 /// </summary>
 /// <param name="id">フルモードにするデバイスのデバイスID</param>
@@ -335,102 +362,36 @@ bool JoyConConnection::GetRawInputData(DeviceID id, JoyConRawFullInputData& inpu
 /// <returns>取得できたか</returns>
 bool JoyConConnection::GetStickCalibrationData(DeviceID id, StickCalibrationData& LcalibrationData, StickCalibrationData& RcalibrationData)
 {
-	// 送信するデータ
-	uint8_t buf[DEFAULT_BUF_SIZE] = { 0 };
-
-	buf[0] = 0x01;
-	buf[1] = devices[id].packetNumber;
-	buf[10] = 0x10;		// SPI読み取り
-	// 読み取り開始位置アドレス x603D
-	buf[11] = 0x3D;
-	buf[12] = 0x60;
-	buf[13] = 0x00;
-	buf[14] = 0x00;
-	// 読み取るサイズ
-	buf[15] = 18;
-
-	// 送信結果が0未満なら、取得失敗
-	int result = 0;
+	uint8_t data[18];
+	if (!ReadSPIFlash(id, 0x603D, 18, data))
 	{
-		std::lock_guard<std::mutex> lock(devices[id].mtx);
-		result = hid_write(devices[id].handle, buf, DEFAULT_BUF_SIZE);
-	}
-
-	if (result < 0)
 		return false;
-
-	// パケット番号を更新する
-	{
-		std::lock_guard<std::mutex> lock(devices[id].mtx);
-		devices[id].packetNumber = (devices[id].packetNumber + 1) & 0x0F;
 	}
 
-	// 読み取ったデータが0より大きいなら処理を続ける
-	{
-		std::lock_guard<std::mutex> lock(devices[id].mtx);
-		result = hid_read(devices[id].handle, buf, DEFAULT_BUF_SIZE);
-	}
+	// 左スティックの校正値
+	uint16_t leftDecoded[6];
 
-	if (result > 0)
-	{
-		// 応答がなければ取得失敗
-		if (buf[0] != 0x21 || buf[14] != 0x10) return false;
+	LcalibrationData.isValid = ParseStickCalibrationData(data, leftDecoded);
 
-		// 左スティックの校正値
-		uint16_t decoded[6];
+	LcalibrationData.centerX = leftDecoded[2];
+	LcalibrationData.centerY = leftDecoded[3];
+	LcalibrationData.maxX = LcalibrationData.centerX + leftDecoded[0];
+	LcalibrationData.maxY = LcalibrationData.centerY + leftDecoded[1];
+	LcalibrationData.minX = LcalibrationData.centerX - leftDecoded[4];
+	LcalibrationData.minY = LcalibrationData.centerY - leftDecoded[5];
 
-		decoded[0] = (buf[LSTICK_CALIBRATION_START_INDEX + 1] << 8) & 0xF00 | buf[LSTICK_CALIBRATION_START_INDEX];
-		decoded[1] = (buf[LSTICK_CALIBRATION_START_INDEX + 2] << 4) | (buf[LSTICK_CALIBRATION_START_INDEX + 1] >> 4);
-		decoded[2] = (buf[LSTICK_CALIBRATION_START_INDEX + 4] << 8) & 0xF00 | buf[LSTICK_CALIBRATION_START_INDEX + 3];
-		decoded[3] = (buf[LSTICK_CALIBRATION_START_INDEX + 5] << 4) | (buf[LSTICK_CALIBRATION_START_INDEX + 4] >> 4);
-		decoded[4] = (buf[LSTICK_CALIBRATION_START_INDEX + 7] << 8) & 0xF00 | buf[LSTICK_CALIBRATION_START_INDEX + 6];
-		decoded[5] = (buf[LSTICK_CALIBRATION_START_INDEX + 8] << 4) | (buf[LSTICK_CALIBRATION_START_INDEX + 7] >> 4);
+	// 右スティックの校正値
+	uint16_t rightDecoded[6];
+	RcalibrationData.isValid = ParseStickCalibrationData(data + 9, rightDecoded);
 
-		// 無効な校正値が含まれていないか確認する
-		for (int i = 0; i < 6; i++)
-		{
-			if (decoded[i] == 0xFFF)
-			{
-				decoded[i] = 0;
-				LcalibrationData.isValid = false;
-			}
-		}
+	RcalibrationData.centerX = rightDecoded[0];
+	RcalibrationData.centerY = rightDecoded[1];
+	RcalibrationData.maxX = RcalibrationData.centerX + rightDecoded[4];
+	RcalibrationData.maxY = RcalibrationData.centerY + rightDecoded[5];
+	RcalibrationData.minX = RcalibrationData.centerX - rightDecoded[2];
+	RcalibrationData.minY = RcalibrationData.centerY - rightDecoded[3];
 
-		LcalibrationData.centerX = decoded[2];
-		LcalibrationData.centerY = decoded[3];
-		LcalibrationData.maxX = LcalibrationData.centerX + decoded[0];
-		LcalibrationData.maxY = LcalibrationData.centerY + decoded[1];
-		LcalibrationData.minX = LcalibrationData.centerX - decoded[4];
-		LcalibrationData.minY = LcalibrationData.centerY - decoded[5];
-
-		// 右スティックの校正値
-		decoded[0] = (buf[RSTICK_CALIBRATION_START_INDEX + 1] << 8) & 0xF00 | buf[RSTICK_CALIBRATION_START_INDEX];
-		decoded[1] = (buf[RSTICK_CALIBRATION_START_INDEX + 2] << 4) | (buf[RSTICK_CALIBRATION_START_INDEX + 1] >> 4);
-		decoded[2] = (buf[RSTICK_CALIBRATION_START_INDEX + 4] << 8) & 0xF00 | buf[RSTICK_CALIBRATION_START_INDEX + 3];
-		decoded[3] = (buf[RSTICK_CALIBRATION_START_INDEX + 5] << 4) | (buf[RSTICK_CALIBRATION_START_INDEX + 4] >> 4);
-		decoded[4] = (buf[RSTICK_CALIBRATION_START_INDEX + 7] << 8) & 0xF00 | buf[RSTICK_CALIBRATION_START_INDEX + 6];
-		decoded[5] = (buf[RSTICK_CALIBRATION_START_INDEX + 8] << 4) | (buf[RSTICK_CALIBRATION_START_INDEX + 7] >> 4);
-
-		// 無効な校正値が含まれていないか確認する
-		for (int i = 0; i < 6; i++)
-		{
-			if (decoded[i] == 0xFFF)
-			{
-				decoded[i] = 0;
-				RcalibrationData.isValid = false;
-			}
-		}
-
-		RcalibrationData.centerX = decoded[0];
-		RcalibrationData.centerY = decoded[1];
-		RcalibrationData.maxX = RcalibrationData.centerX + decoded[4];
-		RcalibrationData.maxY = RcalibrationData.centerY + decoded[5];
-		RcalibrationData.minX = RcalibrationData.centerX - decoded[2];
-		RcalibrationData.minY = RcalibrationData.centerY - decoded[3];
-		return true;
-	}
-
-	return false;
+	return true;
 }
 
 /// <summary>

@@ -44,6 +44,7 @@ public:
 	bool WaitSubcommandReply(DeviceID id);	// サブコマンド応答待機
 	bool ReceivedReport(DeviceID id);	// データ読み取り関数
 	bool ReadSPIFlash(DeviceID id, uint32_t address, uint8_t size, uint8_t* out);	// SPIフラッシュ解析
+	bool ParseStickCalibrationData(const uint8_t* data, uint16_t decoded[6]);	// 校正値の解析
 
 	// 共通化前
 	bool SetFullReportMode(DeviceID id);	// フルレポートモードのサブコマンドを送信する
