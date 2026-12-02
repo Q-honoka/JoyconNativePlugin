@@ -13,6 +13,7 @@ JoyConDevice::JoyConDevice(DeviceID id, ControllerType t) :
 	getStickCalibrationData(false),
 	getSixAxisCalibrationData(false),
 	getSixAxisAccHorizontalOffset(false),
+	isSetFullReport(false),
 	processedData(),
 	LstickCalibrationData(),
 	RstickCalibrationData(),

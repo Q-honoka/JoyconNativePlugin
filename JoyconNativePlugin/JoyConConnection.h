@@ -23,6 +23,13 @@
 * 	
 */
 
+// サブコマンドの種類
+enum class SUBCOMMAND_ID
+{
+	FULLREPORT,
+	ENABLE_IMU,
+};
+
 class JoyConConnection
 {
 public:
@@ -31,7 +38,16 @@ public:
 	DeviceInfo ConnectionController();	// コントローラーと接続する
 	DeviceInfo ConnectionController(ControllerType type);		// コントローラーと接続する（左右を指定）
 	void DisconnectionController(DeviceID id);		// コントローラーの切断処理
+	
+	// 処理をまとめるための共通関数
+	bool SendSubCommand(DeviceID id);	// サブコマンドの送信関数
+	bool WaitSubcommandReply(DeviceID id);	// サブコマンド応答待機
+	bool ReceivedReport(DeviceID id);	// データ読み取り関数
+	bool GetSPIFrash(DeviceID id);	// SPIフラッシュ解析
+
+	// 共通化前
 	bool SetFullReportMode(DeviceID id);	// フルレポートモードのサブコマンドを送信する
+	bool EnableIMU(DeviceID id);	// IMUを有効にする
 	bool GetRawInputData(DeviceID id, JoyConRawFullInputData& inputData);		// コントローラーの最新データを取得する（フルモード）
 	bool GetStickCalibrationData(DeviceID id, StickCalibrationData& LcalibrationData, StickCalibrationData& RcalibrationData);	// スティックの校正値を取得する
 	bool Get6AxisCalibrationData(DeviceID id, SixAxisCalibrationData& calibrationData);	// 6軸モーションの校正値を取得する

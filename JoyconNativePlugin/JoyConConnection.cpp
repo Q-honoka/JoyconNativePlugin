@@ -7,7 +7,10 @@ constexpr int PRODUCT_JOYCON_R = 0x2007;	// Joy-Con(R)のプロダクトID
 
 constexpr int DEFAULT_BUF_SIZE = 0x40;		// 標準データサイズ
 
+constexpr int INPUTREPORT_ID = 0x03;	// 入力モードのID
 constexpr int SUBCOMMAND_DATA_FULLREPORT = 0x30;	// フルレポートモードのサブコマンドデータ
+constexpr int IMU_ID = 0x40;	// IMUモードのID
+constexpr int ENABLE_IMU = 0x01;	// IMUの有効化
 
 constexpr int LSTICK_CALIBRATION_START_INDEX = 20;	// 左スティックの校正値の開始インデックス
 constexpr int RSTICK_CALIBRATION_START_INDEX = 29;	// 右スティックの校正値の開始インデックス
@@ -81,6 +84,26 @@ void JoyConConnection::DisconnectionController(DeviceID id)
 	hid_close(devices[id].handle);
 }
 
+bool JoyConConnection::SendSubCommand(DeviceID id)
+{
+
+}
+
+bool JoyConConnection::WaitSubcommandReply(DeviceID id)
+{
+
+}
+
+bool JoyConConnection::ReceivedReport(DeviceID id)
+{
+
+}
+
+bool JoyConConnection::GetSPIFrash(DeviceID id)
+{
+
+}
+
 /// <summary>
 /// フルレポートモードのサブコマンドを送信する
 /// </summary>
@@ -91,13 +114,58 @@ bool JoyConConnection::SetFullReportMode(DeviceID id)
 	// 送信するデータ
 	uint8_t buf[DEFAULT_BUF_SIZE] = { 0 };
 
+	std::lock_guard<std::mutex> lock(devices[id].mtx);
 	buf[0] = 0x01;
 	buf[1] = devices[id].packetNumber;
-	buf[10] = 0x03;		// 入力レポート
+	// 振動データ
+	buf[2] = 0x00;
+	buf[3] = 0x01;
+	buf[4] = 0x40;
+	buf[5] = 0x40;
+	buf[6] = 0x00;
+	buf[7] = 0x01;
+	buf[8] = 0x40;
+	buf[9] = 0x40;
+
+	buf[10] = INPUTREPORT_ID;		// 入力レポート
 	buf[11] = SUBCOMMAND_DATA_FULLREPORT;		// フルレポートモード
 
 	// サブコマンドを送信できたかどうかを返す
+	if (hid_write(devices[id].handle, buf, DEFAULT_BUF_SIZE) >= 0)
+	{
+		// パケット番号を更新する
+		devices[id].packetNumber = (devices[id].packetNumber + 1) & 0x0F;
+		return true;
+	}
+
+	return false;
+}
+
+/// <summary>
+/// IMUを有効にする
+/// </summary>
+/// <param name="id">デバイスID</param>
+/// <returns>有効化できた場合 true を返す</returns>
+bool JoyConConnection::EnableIMU(DeviceID id)
+{
+	// 送信するデータ
+	uint8_t buf[DEFAULT_BUF_SIZE] = { 0 };
+
 	std::lock_guard<std::mutex> lock(devices[id].mtx);
+	buf[0] = 0x01;
+	buf[1] = devices[id].packetNumber;
+
+	buf[10] = 0x40;		// IMUの状態
+	buf[11] = 0x01;		// 有効
+
+	printf("サブコマンド送信\n");
+	for (int i = 0; i < DEFAULT_BUF_SIZE; i++)
+	{
+		printf("%02X ", buf[i]);
+	}
+	printf("\n");
+
+	// サブコマンドを送信できたかどうかを返す
 	if (hid_write(devices[id].handle, buf, DEFAULT_BUF_SIZE) >= 0)
 	{
 		// パケット番号を更新する
@@ -127,6 +195,13 @@ bool JoyConConnection::GetRawInputData(DeviceID id, JoyConRawFullInputData& inpu
 
 	if (result > 0)
 	{
+		printf("受け取ったデータ\n");
+		for (int i = 0; i < DEFAULT_BUF_SIZE; i++)
+		{
+			printf("%02X ", buf[i]);
+		}
+		printf("\n");
+
 		// データが正しく受け取ることができていない場合は、falseを返す
 		if (buf[0] != 0x30 && buf[0] != 0x21) return false;
 
@@ -645,8 +720,10 @@ DeviceInfo JoyConConnection::ConnectionControllerImpl(std::optional<ControllerTy
 			devices.try_emplace(id, handle, device->path, 0);
 			devicePaths.insert(std::string(device->path));
 
-			// 入力モードをフルに変更する
-			if (SetFullReportMode(id))
+			// 入力モードをフルに変更して、IMUを有効化する
+			bool isFullReportMode = SetFullReportMode(id);
+			bool enableIMU = EnableIMU(id);
+			if (isFullReportMode && enableIMU)
 			{
 				// デバイス情報を作成して返す
 				return

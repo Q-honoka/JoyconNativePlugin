@@ -38,6 +38,7 @@ private:
 	bool getStickCalibrationData;	// スティックの校正値を取得したかどうか
 	bool getSixAxisCalibrationData;	// 6軸モーションの校正値を取得したかどうか
 	bool getSixAxisAccHorizontalOffset;	// 6軸モーションのオフセットを取得したかどうか
+	bool isSetFullReport;	// フルレポートモードになっているか
 
 	JoyConProcessedFullData processedData;		// 加工済みフル入力データ
 	StickCalibrationData LstickCalibrationData;	// 左スティックの校正値
