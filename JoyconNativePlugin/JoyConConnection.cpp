@@ -428,73 +428,15 @@ bool JoyConConnection::Get6AxisCalibrationData(DeviceID id, SixAxisCalibrationDa
 /// <returns>取得できたか</returns>
 bool JoyConConnection::Get6AxisHorizontalOffset(DeviceID id, SixAxisAccHorizontalOffset& offsetData)
 {
-	// 送信するデータ
-	uint8_t buf[DEFAULT_BUF_SIZE] = { 0 };
-
-	buf[0] = 0x01;
-	buf[1] = devices[id].packetNumber;
-	buf[10] = 0x10;		// SPI読み取り
-	// 読み取り開始位置アドレス x6080
-	buf[11] = 0x80;
-	buf[12] = 0x60;
-	buf[13] = 0x00;
-	buf[14] = 0x00;
-	// 読み取るサイズ
-	buf[15] = 6;
-
-	// 送信結果が0未満なら、取得失敗
-	int result = 0;
+	uint8_t data[6] = { 0 };
+	if (!ReadSPIFlash(id, 0x6080, 6, data))
 	{
-		std::lock_guard<std::mutex> lock(devices[id].mtx);
-		result = hid_write(devices[id].handle, buf, DEFAULT_BUF_SIZE);
-	}
-
-	if (result < 0)
 		return false;
-
-	// パケット番号を更新する
-	{
-		std::lock_guard<std::mutex> lock(devices[id].mtx);
-		devices[id].packetNumber = (devices[id].packetNumber + 1) & 0x0F;
 	}
 
-	bool isFound = false;
-	int count = 0;
-	while (count < 10)
-	{
-		// 読み取ったデータが0より大きいなら処理を続ける
-		{
-			std::lock_guard<std::mutex> lock(devices[id].mtx);
-			result = hid_read(devices[id].handle, buf, DEFAULT_BUF_SIZE);
-		}
-
-		if (result > 0)
-		{
-			// 応答がなければ取得失敗
-			uint32_t address = (
-				static_cast<uint32_t>(buf[15]) |
-				(static_cast<uint32_t>(buf[16]) << 8) |
-				(static_cast<uint32_t>(buf[17]) << 16) |
-				(static_cast<uint32_t>(buf[18]) << 24));
-			// 目的のアドレスのデータを受信したらループを抜ける
-			if (address == 0x6080)
-			{
-				isFound = true;
-				break;
-			}
-		}
-
-		count++;
-	}
-
-	if (buf[0] != 0x21 || isFound == false) return false;
-
-	SixAxisAccHorizontalOffset data = { 0 };
-	data.x = uint16_to_int16(buf[20] | (buf[21] << 8));
-	data.y = uint16_to_int16(buf[22] | (buf[23] << 8));
-	data.z = uint16_to_int16(buf[24] | (buf[25] << 8));
-
-	offsetData = data;
+	offsetData.x = uint16_to_int16(data[0] | (data[1] << 8));
+	offsetData.y = uint16_to_int16(data[2] | (data[3] << 8));
+	offsetData.z = uint16_to_int16(data[4] | (data[5] << 8));
 
 	return true;
 }
