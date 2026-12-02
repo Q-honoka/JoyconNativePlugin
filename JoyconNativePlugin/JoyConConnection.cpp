@@ -12,9 +12,6 @@ constexpr int SUBCOMMAND_DATA_FULLREPORT = 0x30;	// フルレポートモード�
 constexpr int IMU_ID = 0x40;	// IMUモードのID
 constexpr int ENABLE_IMU = 0x01;	// IMUの有効化
 
-constexpr int LSTICK_CALIBRATION_START_INDEX = 20;	// 左スティックの校正値の開始インデックス
-constexpr int RSTICK_CALIBRATION_START_INDEX = 29;	// 右スティックの校正値の開始インデックス
-
 constexpr int RUMBLE_BUF_SIZE = 4;			// 振動データのサイズ
 constexpr int LEFT_RUMBLE_START_IDX = 2;	// 左Joy-Conの振動データの先頭インデックス
 constexpr int RIGHT_RUMBLE_START_IDX = 6;	// 右Joy-Conの振動データの先頭インデックス
@@ -402,93 +399,23 @@ bool JoyConConnection::GetStickCalibrationData(DeviceID id, StickCalibrationData
 /// <returns>取得できたか</returns>
 bool JoyConConnection::Get6AxisCalibrationData(DeviceID id, SixAxisCalibrationData& calibrationData)
 {
-	// 送信するデータ
-	uint8_t buf[DEFAULT_BUF_SIZE] = { 0 };
-
-	buf[0] = 0x01;
-	buf[1] = devices[id].packetNumber;
-	buf[10] = 0x10;		// SPI読み取り
-	// 読み取り開始位置アドレス x6020
-	buf[11] = 0x20;
-	buf[12] = 0x60;
-	buf[13] = 0x00;
-	buf[14] = 0x00;
-	// 読み取るサイズ
-	buf[15] = 24;
-
-	// 送信結果が0未満なら、取得失敗
-	int result = 0;
+	uint8_t data[24] = { 0 };
+	if (!ReadSPIFlash(id, 0x6020, 24, data))
 	{
-		std::lock_guard<std::mutex> lock(devices[id].mtx);
-		result = hid_write(devices[id].handle, buf, DEFAULT_BUF_SIZE);
-	}
-
-	if (result < 0)
 		return false;
-
-	// パケット番号を更新する
-	{
-		std::lock_guard<std::mutex> lock(devices[id].mtx);
-		devices[id].packetNumber = (devices[id].packetNumber + 1) & 0x0F;
 	}
 
-	bool isFound = false;
-	int count = 0;
-	while (count < 10)
-	{
-		// 読み取ったデータが0より大きいなら処理を続ける
-		{
-			std::lock_guard<std::mutex> lock(devices[id].mtx);
-			result = hid_read(devices[id].handle, buf, DEFAULT_BUF_SIZE);
-		}
-
-		if (result > 0)
-		{
-			// 応答がなければ取得失敗
-			uint32_t address = (
-				static_cast<uint32_t>(buf[15]) |
-				(static_cast<uint32_t>(buf[16]) << 8) |
-				(static_cast<uint32_t>(buf[17]) << 16) |
-				(static_cast<uint32_t>(buf[18]) << 24));
-			// 目的のアドレスのデータを受信したらループを抜ける
-			if (address == 0x6020)
-			{
-				isFound = true;
-				break;
-			}
-		}
-
-		count++;
-	}
-
-	if (buf[0] != 0x21 || isFound == false) return false;
-
-	int16_t calib[12];
-	int idx = 20;
+	int16_t calib[12] = { 0 };
 
 	for (int i = 0; i < 12; i++)
 	{
-		calib[i] = uint16_to_int16(buf[idx + i * 2] | (buf[idx + i * 2 + 1] << 8));
+		calib[i] = uint16_to_int16(data[i * 2] | (data[i * 2 + 1] << 8));
 	}
 
-	SixAxisCalibrationData data = { 0 };
-	data.accelOrigin[0] = calib[0];
-	data.accelOrigin[1] = calib[1];
-	data.accelOrigin[2] = calib[2];
-
-	data.accelSensitivityCoeff[0] = calib[3];
-	data.accelSensitivityCoeff[1] = calib[4];
-	data.accelSensitivityCoeff[2] = calib[5];
-
-	data.gyroOrigin[0] = calib[6];
-	data.gyroOrigin[1] = calib[7];
-	data.gyroOrigin[2] = calib[8];
-
-	data.gyroSensitivityCoeff[0] = calib[9];
-	data.gyroSensitivityCoeff[1] = calib[10];
-	data.gyroSensitivityCoeff[2] = calib[11];
-
-	calibrationData = data;
+	memcpy(calibrationData.accelOrigin, calib, sizeof(int16_t) * 3);
+	memcpy(calibrationData.accelSensitivityCoeff, calib + 3, sizeof(int16_t) * 3);
+	memcpy(calibrationData.gyroOrigin, calib + 6, sizeof(int16_t) * 3);
+	memcpy(calibrationData.gyroSensitivityCoeff, calib + 9, sizeof(int16_t) * 3);
 
 	return true;
 }
