@@ -30,6 +30,33 @@ int16_t uint16_to_int16(uint16_t value)
 }
 
 /// <summary>
+/// スティックの校正値を解析する
+/// </summary>
+/// <param name="data">解析前データ</param>
+/// <param name="decoded">解析後データ</param>
+/// <returns>解析に成功した場合 true を返す</returns>
+bool ParseStickCalibrationData(const uint8_t* data, uint16_t decoded[6])
+{
+	decoded[0] = (data[1] << 8) & 0xF00 | data[0];
+	decoded[1] = (data[2] << 4) | (data[1] >> 4);
+	decoded[2] = (data[4] << 8) & 0xF00 | data[3];
+	decoded[3] = (data[5] << 4) | (data[4] >> 4);
+	decoded[4] = (data[7] << 8) & 0xF00 | data[6];
+	decoded[5] = (data[8] << 4) | (data[7] >> 4);
+
+	// 無効な校正値が含まれていないか確認する
+	for (int i = 0; i < 6; i++)
+	{
+		if (decoded[i] == 0xFFF)
+		{
+			return false;
+		}
+	}
+
+	return true;
+}
+
+/// <summary>
 /// コンストラクタ
 /// </summary>
 JoyConConnection::JoyConConnection() :
@@ -170,33 +197,6 @@ bool JoyConConnection::ReadSPIFlash(DeviceID id, uint32_t address, uint8_t size,
 
 	// データを格納する
 	memcpy(out, &buf[20], size);
-
-	return true;
-}
-
-/// <summary>
-/// スティックの校正値を解析する
-/// </summary>
-/// <param name="data">解析前データ</param>
-/// <param name="decoded">解析後データ</param>
-/// <returns>解析に成功した場合 true を返す</returns>
-bool ParseStickCalibrationData(const uint8_t* data, uint16_t decoded[6])
-{
-	decoded[0] = (data[1] << 8) & 0xF00 | data[0];
-	decoded[1] = (data[2] << 4) | (data[1] >> 4);
-	decoded[2] = (data[4] << 8) & 0xF00 | data[3];
-	decoded[3] = (data[5] << 4) | (data[4] >> 4);
-	decoded[4] = (data[7] << 8) & 0xF00 | data[6];
-	decoded[5] = (data[8] << 4) | (data[7] >> 4);
-
-	// 無効な校正値が含まれていないか確認する
-	for (int i = 0; i < 6; i++)
-	{
-		if (decoded[i] == 0xFFF)
-		{
-			return false;
-		}
-	}
 
 	return true;
 }
