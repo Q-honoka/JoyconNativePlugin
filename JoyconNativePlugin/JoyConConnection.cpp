@@ -99,9 +99,82 @@ bool JoyConConnection::ReceivedReport(DeviceID id)
 
 }
 
-bool JoyConConnection::GetSPIFrash(DeviceID id)
+/// <summary>
+/// SPIフラッシュを読み取る
+/// </summary>
+/// <param name="id">デバイスID</param>
+/// <param name="address">アドレス</param>
+/// <param name="size">サイズ</param>
+/// <param name="out">データ格納先</param>
+/// <returns>成功した場合 true を返す</returns>
+bool JoyConConnection::ReadSPIFlash(DeviceID id, uint32_t address, uint8_t size, uint8_t* out)
 {
+	// 送信するデータ
+	uint8_t buf[DEFAULT_BUF_SIZE] = { 0 };
 
+	buf[0] = 0x01;
+	buf[1] = devices[id].packetNumber;
+	buf[10] = 0x10;		// SPI読み取り
+	// 読み取り開始位置アドレス
+	buf[11] = address & 0xFF;
+	buf[12] = (address >> 8) & 0xFF;
+	buf[13] = (address >> 16) & 0xFF;
+	buf[14] = (address >> 24) & 0xFF;
+	// 読み取るサイズ
+	buf[15] = size;
+
+	// 送信結果が0未満なら、取得失敗
+	int result = 0;
+	{
+		std::lock_guard<std::mutex> lock(devices[id].mtx);
+		result = hid_write(devices[id].handle, buf, DEFAULT_BUF_SIZE);
+	}
+
+	if (result < 0)
+		return false;
+
+	// パケット番号を更新する
+	{
+		std::lock_guard<std::mutex> lock(devices[id].mtx);
+		devices[id].packetNumber = (devices[id].packetNumber + 1) & 0x0F;
+	}
+
+	bool isFound = false;
+	int count = 0;
+	while (count < 10)
+	{
+		// 読み取ったデータが0より大きいなら処理を続ける
+		{
+			std::lock_guard<std::mutex> lock(devices[id].mtx);
+			result = hid_read(devices[id].handle, buf, DEFAULT_BUF_SIZE);
+		}
+
+		if (result > 0)
+		{
+			// 応答がなければ取得失敗
+			uint32_t responseAddress = (
+				static_cast<uint32_t>(buf[15]) |
+				(static_cast<uint32_t>(buf[16]) << 8) |
+				(static_cast<uint32_t>(buf[17]) << 16) |
+				(static_cast<uint32_t>(buf[18]) << 24));
+			// 目的のアドレスのデータを受信したらループを抜ける
+			if (responseAddress == address)
+			{
+				isFound = true;
+				break;
+			}
+		}
+
+		count++;
+	}
+
+	// 応答が返ってきていない、もしくはアドレスが異なる場合は処理を終える
+	if (buf[0] != 0x21 || isFound == false) return false;
+
+	// データを格納する
+	memcpy(out, &buf[20], size);
+
+	return true;
 }
 
 /// <summary>
