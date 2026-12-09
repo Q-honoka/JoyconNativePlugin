@@ -23,13 +23,6 @@
 * 	
 */
 
-// サブコマンドの種類
-enum class SUBCOMMAND_ID
-{
-	FULLREPORT,
-	ENABLE_IMU,
-};
-
 class JoyConConnection
 {
 public:
@@ -52,8 +45,6 @@ public:
 	bool Get6AxisCalibrationData(DeviceID id, SixAxisCalibrationData& calibrationData);	// 6軸モーションの校正値を取得する
 	bool Get6AxisHorizontalOffset(DeviceID id, SixAxisAccHorizontalOffset& offsetData);	// 6軸モーションの水平オフセットを取得する
 	bool SuccessInit() const;		// HIDAPIの初期化に成功したか
-	bool EnableVibration(DeviceID id);			// 振動を有効にする
-	bool SendRumble(DeviceID id, RumbleParameter param, ControllerType type);	// 振動データを送信する
 
 private:
 	bool ReadSPIFlash(DeviceID id, uint32_t address, uint8_t size, uint8_t* out);	// SPIフラッシュ解析

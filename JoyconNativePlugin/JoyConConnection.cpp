@@ -310,17 +310,7 @@ bool JoyConConnection::SetFullReportMode(DeviceID id)
 	buf[11] = SUBCOMMAND_DATA_FULLREPORT;		// フルレポートモード
 
 	bool isSend = SendSubCommand(id, INPUTREPORT_ID, buf + 11, 1, buf + 2);
-	return isspace;
-
-	// サブコマンドを送信できたかどうかを返す
-	if (hid_write(devices[id].handle, buf, DEFAULT_BUF_SIZE) >= 0)
-	{
-		// パケット番号を更新する
-		devices[id].packetNumber = (devices[id].packetNumber + 1) & 0x0F;
-		return true;
-	}
-
-	return false;
+	return isSend;
 }
 
 /// <summary>
@@ -333,22 +323,21 @@ bool JoyConConnection::EnableIMU(DeviceID id)
 	// 送信するデータ
 	uint8_t buf[DEFAULT_BUF_SIZE] = { 0 };
 
-	std::lock_guard<std::mutex> lock(devices[id].mtx);
-	buf[0] = 0x01;
-	buf[1] = devices[id].packetNumber;
+	// 振動データ
+	buf[2] = 0x00;
+	buf[3] = 0x01;
+	buf[4] = 0x40;
+	buf[5] = 0x40;
+	buf[6] = 0x00;
+	buf[7] = 0x01;
+	buf[8] = 0x40;
+	buf[9] = 0x40;
 
 	buf[10] = 0x40;		// IMUの状態
 	buf[11] = 0x01;		// 有効
 
-	// サブコマンドを送信できたかどうかを返す
-	if (hid_write(devices[id].handle, buf, DEFAULT_BUF_SIZE) >= 0)
-	{
-		// パケット番号を更新する
-		devices[id].packetNumber = (devices[id].packetNumber + 1) & 0x0F;
-		return true;
-	}
-
-	return false;
+	bool isSend = SendSubCommand(id, IMU_ID, buf + 11, 1, buf + 2);
+	return isSend;
 }
 
 /// <summary>
@@ -526,80 +515,6 @@ bool JoyConConnection::Get6AxisHorizontalOffset(DeviceID id, SixAxisAccHorizonta
 bool JoyConConnection::SuccessInit() const
 {
 	return successInit;
-}
-
-/// <summary>
-/// 振動機能を有効化する
-/// </summary>
-/// <param name="id">有効化するデバイスのハンドル</param>
-/// <returns>実行結果</returns>
-bool JoyConConnection::EnableVibration(DeviceID id)
-{
-	// 送信するデータ
-	uint8_t buf[DEFAULT_BUF_SIZE] = { 0 };
-
-	buf[0] = 0x01;
-	buf[1] = devices[id].packetNumber;
-	buf[10] = 0x48;		// 振動機能
-	buf[11] = 0x01;		// 有効化する
-
-	// サブコマンドの送信結果を返す
-	std::lock_guard<std::mutex> lock(devices[id].mtx);
-	if (hid_write(devices[id].handle, buf, DEFAULT_BUF_SIZE) >= 0)
-	{
-		// パケット番号を更新する
-		devices[id].packetNumber = (devices[id].packetNumber + 1) & 0x0F;
-		return true;
-	}
-
-	return false;
-}
-
-/// <summary>
-/// 振動データを送信する
-/// </summary>
-/// <param name="id">振動させるデバイスのハンドル</param>
-/// <param name="param">振動データ</param>
-/// <returns>実行結果</returns>
-bool JoyConConnection::SendRumble(DeviceID id, RumbleParameter param, ControllerType type)
-{
-	// 渡されたデータをエンコードする
-	EncodedRumbleData encodedData = Encode(param);
-
-	// 送信するデータ
-	uint8_t buf[DEFAULT_BUF_SIZE] = { 0 };
-
-	buf[0] = 0x01;
-	buf[1] = devices[id].packetNumber;
-
-	// Joy-Conのタイプごとに適切な場所にデータを入れる
-	if (type == ControllerType::JOYCON_LEFT)
-	{
-		// 振動データを4バイト分コピーする
-		for (int i = 0; i < RUMBLE_BUF_SIZE; i++)
-		{
-			buf[LEFT_RUMBLE_START_IDX + i] = encodedData.data[i];
-		}
-	}
-	else if (type == ControllerType::JOYCON_RIGHT)
-	{
-		// 振動データを4バイト分コピーする
-		for (int i = 0; i < RUMBLE_BUF_SIZE; i++)
-		{
-			buf[RIGHT_RUMBLE_START_IDX + i] = encodedData.data[i];
-		}
-	}
-
-	// サブコマンドの送信結果を返す
-	std::lock_guard<std::mutex> lock(devices[id].mtx);
-	if (hid_write(devices[id].handle, buf, DEFAULT_BUF_SIZE) >= 0)
-	{
-		// パケット番号を更新する
-		devices[id].packetNumber = (devices[id].packetNumber + 1) & 0x0F;
-		return true;
-	}
-
-	return false;
 }
 
 /// <summary>
