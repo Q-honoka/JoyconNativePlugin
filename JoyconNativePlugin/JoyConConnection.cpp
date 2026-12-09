@@ -133,6 +133,14 @@ bool JoyConConnection::SendSubCommand(DeviceID id, uint8_t command, const uint8_
 	buf[10] = command;	// サブコマンド
 	memcpy(buf + 11, data, dataSize);		// サブコマンドのデータ
 
+	// 送信するデータを表示
+	printf("サブコマンド送信\n");
+	for (int i = 0; i < DEFAULT_BUF_SIZE; i++)
+	{
+		printf("%02X ", buf[i]);
+	}
+	printf("\n");
+
 	// サブコマンドを送信できたかどうかを返す
 	if (hid_write(devices[id].handle, buf, DEFAULT_BUF_SIZE) >= 0)
 	{
@@ -180,14 +188,6 @@ bool JoyConConnection::WaitSubcommandReply(DeviceID id, uint8_t command)
 		}
 
 		// 受け取ったデータサイズが0より大きいなら処理を続ける
-
-		printf("受け取ったデータ\n");
-		for (int i = 0; i < DEFAULT_BUF_SIZE; i++)
-		{
-			printf("%02X ", buf[i]);
-		}
-		printf("\n");
-
 		bool isAck = (buf[13] & 0x80) != 0;
 		uint8_t replyCommand = buf[14];
 		if (!isAck)
@@ -296,9 +296,6 @@ bool JoyConConnection::SetFullReportMode(DeviceID id)
 	// 送信するデータ
 	uint8_t buf[DEFAULT_BUF_SIZE] = { 0 };
 
-	std::lock_guard<std::mutex> lock(devices[id].mtx);
-	buf[0] = 0x01;
-	buf[1] = devices[id].packetNumber;
 	// 振動データ
 	buf[2] = 0x00;
 	buf[3] = 0x01;
@@ -311,6 +308,9 @@ bool JoyConConnection::SetFullReportMode(DeviceID id)
 
 	buf[10] = INPUTREPORT_ID;		// 入力レポート
 	buf[11] = SUBCOMMAND_DATA_FULLREPORT;		// フルレポートモード
+
+	bool isSend = SendSubCommand(id, INPUTREPORT_ID, buf + 11, 1, buf + 2);
+	return isspace;
 
 	// サブコマンドを送信できたかどうかを返す
 	if (hid_write(devices[id].handle, buf, DEFAULT_BUF_SIZE) >= 0)
@@ -339,13 +339,6 @@ bool JoyConConnection::EnableIMU(DeviceID id)
 
 	buf[10] = 0x40;		// IMUの状態
 	buf[11] = 0x01;		// 有効
-
-	printf("サブコマンド送信\n");
-	for (int i = 0; i < DEFAULT_BUF_SIZE; i++)
-	{
-		printf("%02X ", buf[i]);
-	}
-	printf("\n");
 
 	// サブコマンドを送信できたかどうかを返す
 	if (hid_write(devices[id].handle, buf, DEFAULT_BUF_SIZE) >= 0)
