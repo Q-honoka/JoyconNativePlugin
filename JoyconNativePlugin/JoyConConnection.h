@@ -41,7 +41,7 @@ public:
 	
 	// 処理をまとめるための共通関数
 	bool SendSubCommand(DeviceID id, uint8_t command, const uint8_t* data, uint8_t dataSize, const uint8_t rumbleData[8]);	// サブコマンドの送信関数
-	bool WaitSubcommandReply(DeviceID id);	// サブコマンド応答待機
+	bool WaitSubcommandReply(DeviceID id, uint8_t command);	// サブコマンド応答待機
 	bool ReceivedReport(DeviceID id);	// データ読み取り関数
 
 	// 共通化前

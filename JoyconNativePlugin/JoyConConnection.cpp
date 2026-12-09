@@ -10,7 +10,9 @@ constexpr int DEFAULT_BUF_SIZE = 0x40;		// 標準データサイズ
 constexpr int INPUTREPORT_ID = 0x03;	// 入力モードのID
 constexpr int SUBCOMMAND_DATA_FULLREPORT = 0x30;	// フルレポートモードのサブコマンドデータ
 constexpr int IMU_ID = 0x40;	// IMUモードのID
-constexpr int ENABLE_IMU = 0x01;	// IMUの有効化
+constexpr int ENABLE_IMU = 0x01;	// IMUの有効化データ
+
+constexpr int MAX_WAIT_COUNT = 100;	// 応答を待ち続ける最大時間
 
 constexpr int RUMBLE_BUF_SIZE = 4;			// 振動データのサイズ
 constexpr int LEFT_RUMBLE_START_IDX = 2;	// 左Joy-Conの振動データの先頭インデックス
@@ -136,6 +138,70 @@ bool JoyConConnection::SendSubCommand(DeviceID id, uint8_t command, const uint8_
 	{
 		// パケット番号を更新する
 		devices[id].packetNumber = (devices[id].packetNumber + 1) & 0x0F;
+		return true;
+	}
+
+	return false;
+}
+
+/// <summary>
+/// サブコマンドの応答を待つ
+/// </summary>
+/// <param name="id">デバイスID</param>
+/// <param name="command">サブコマンド</param>
+/// <returns>応答がある場合は true を返す</returns>
+bool JoyConConnection::WaitSubcommandReply(DeviceID id, uint8_t command)
+{
+	uint8_t buf[DEFAULT_BUF_SIZE] = { 0 };
+	int result = 0;
+	int count = 0;
+
+	// 正しい応答が来るまで繰り返す
+	while (count < MAX_WAIT_COUNT)
+	{
+		count++;
+		{
+			std::lock_guard<std::mutex> lock(devices[id].mtx);
+			result = hid_read(devices[id].handle, buf, DEFAULT_BUF_SIZE);
+		}
+
+		if (result < 0)
+		{
+			printf("エラーが発生\n");
+			return false;
+		}
+		if (result == 0)
+		{
+			continue;
+		}
+		if (buf[0] != 0x21)
+		{
+			continue;
+		}
+
+		// 受け取ったデータサイズが0より大きいなら処理を続ける
+
+		printf("受け取ったデータ\n");
+		for (int i = 0; i < DEFAULT_BUF_SIZE; i++)
+		{
+			printf("%02X ", buf[i]);
+		}
+		printf("\n");
+
+		bool isAck = (buf[13] & 0x80) != 0;
+		uint8_t replyCommand = buf[14];
+		if (!isAck)
+		{
+			printf("NACK応答\n");
+			continue;
+		}
+		if (replyCommand != command)
+		{
+			printf("異なるコマンドへの応答 期待=%02X 実際=%02X\n", command, replyCommand);
+			continue;
+		}
+
+		printf("正しいコマンドへの応答\n");
 		return true;
 	}
 
